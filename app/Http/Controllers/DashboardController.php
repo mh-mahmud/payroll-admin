@@ -1,228 +1,165 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
-use App\Models\User;
-
-use App\Models\Agent;
-use App\Models\Product;
-use App\Models\Customer;
-use App\Models\Order;
-
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
-class DashboardController extends Controller {
-
-	public function __construct() {
-        // $this->middleware(['auth']);
+class DashboardController extends Controller
+{
+    public function __construct()
+    {
+        // Dashboard authentication is resolved here to support both user guards.
     }
 
-	public function dashboard()
+    public function dashboard()
     {
         $dashboardUser = Auth::user() ?: Auth::guard('employee')->user();
-        if (!$dashboardUser) {
+        if (! $dashboardUser) {
             return redirect()->route('login');
         }
 
-        $orderQuery = Order::query();
+        $today = today();
+        $dashboardYear = now()->year;
+        $totalEmployees = DB::table('employees')->count();
+        $activeEmployees = DB::table('employees')->whereRaw('LOWER(employment_status) = ?', ['active'])->count();
+        $probationEmployees = DB::table('employees')->whereRaw('LOWER(employment_status) = ?', ['probation'])->count();
+        $pendingLeaveCount = DB::table('leave_applications')->whereRaw('LOWER(status) = ?', ['pending'])->count();
+        $totalLeaveCount = DB::table('leave_applications')->count();
+        $onLeaveTodayCount = DB::table('leave_applications')
+            ->whereRaw('LOWER(status) = ?', ['approved'])
+            ->whereDate('start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->distinct('employee_id')
+            ->count('employee_id');
 
-        if ($dashboardUser->user_type === 'agent') {
-            $agentId = Agent::where('user_id', $dashboardUser->id)->value('agent_id');
-            $orderQuery->where('assigned_agent_id', $agentId ?: '__no_agent__');
-        }
+        $newHiresQuery = DB::table('employees')->whereNotNull('date_of_joining');
+        $newHiresThisMonth = (clone $newHiresQuery)
+            ->whereYear('date_of_joining', $today->year)
+            ->whereMonth('date_of_joining', $today->month)
+            ->count();
+        $yearHires = (clone $newHiresQuery)->whereYear('date_of_joining', $dashboardYear)->count();
 
-        $newOrdersQuery = (clone $orderQuery)->where(function ($query) {
-            $query->whereNull('order_status')
-                ->orWhereIn(DB::raw('LOWER(order_status)'), ['new', 'pending', 'processing']);
-        });
+        $pendingReviews = DB::table('employee_reviews')
+            ->whereIn('status', ['Scheduled', 'In Progress'])
+            ->count();
+        $completedReviewsThisYear = DB::table('employee_reviews')
+            ->where('status', 'Completed')
+            ->whereYear('review_date', $dashboardYear)
+            ->count();
+        $activeSalaryBase = (float) DB::table('employees')
+            ->whereRaw('LOWER(employment_status) = ?', ['active'])
+            ->sum('base_salary');
+        $pendingResignations = DB::table('employee_resignations')
+            ->whereRaw('LOWER(status) = ?', ['pending'])
+            ->count();
 
-        $successfulOrdersQuery = (clone $orderQuery)->where(function ($query) {
-            $query->whereIn(DB::raw('LOWER(order_status)'), ['confirmed', 'completed', 'success', 'successful'])
-                ->orWhereIn(DB::raw('LOWER(delivery_status)'), ['delivered', 'completed', 'success', 'successful']);
-        });
-
-        $failedOrdersQuery = (clone $orderQuery)->where(function ($query) {
-            $query->whereIn(DB::raw('LOWER(order_status)'), ['cancel', 'cancelled', 'failed', 'returned'])
-                ->orWhereIn(DB::raw('LOWER(delivery_status)'), ['cancel', 'cancelled', 'failed', 'returned']);
-        });
-
-        $todayOrdersQuery = (clone $orderQuery)->whereDate('orders.created_at', today());
-        $todaySuccessfulQuery = (clone $todayOrdersQuery)->where(function ($query) {
-            $query->whereIn(DB::raw('LOWER(order_status)'), ['confirmed', 'completed', 'success', 'successful'])
-                ->orWhereIn(DB::raw('LOWER(delivery_status)'), ['delivered', 'completed', 'success', 'successful']);
-        });
-        $todayFailedQuery = (clone $todayOrdersQuery)->where(function ($query) {
-            $query->whereIn(DB::raw('LOWER(order_status)'), ['cancel', 'cancelled', 'failed', 'returned'])
-                ->orWhereIn(DB::raw('LOWER(delivery_status)'), ['cancel', 'cancelled', 'failed', 'returned']);
-        });
-        $todayOnDeliveryQuery = (clone $todayOrdersQuery)->whereIn(
-            DB::raw('LOWER(delivery_status)'),
-            ['on delivery', 'on_delivery', 'in transit', 'in_transit', 'shipped', 'picked up', 'picked_up']
-        );
-
-        $todayOrderCount = (clone $todayOrdersQuery)->count();
-        $todaySuccessfulCount = (clone $todaySuccessfulQuery)->count();
-        $todayFailedCount = (clone $todayFailedQuery)->count();
         $todayPanel = [
-            'total_sell' => (float) (clone $todaySuccessfulQuery)->sum('final_price'),
-            'total_orders' => $todayOrderCount,
-            'on_delivery' => (clone $todayOnDeliveryQuery)->count(),
-            'successful_orders' => $todaySuccessfulCount,
-            'new_clients' => Customer::whereDate('created_at', today())->count(),
-            'success_rate' => $todayOrderCount > 0
-                ? round(($todaySuccessfulCount / $todayOrderCount) * 100, 1)
-                : 0,
-            'failed_rate' => $todayOrderCount > 0
-                ? round(($todayFailedCount / $todayOrderCount) * 100, 1)
-                : 0,
+            'active_employees' => $activeEmployees,
+            'new_hires' => $newHiresThisMonth,
+            'on_leave' => $onLeaveTodayCount,
+            'pending_leave' => $pendingLeaveCount,
+            'probation' => $probationEmployees,
+            'active_rate' => $totalEmployees ? round(($activeEmployees / $totalEmployees) * 100, 1) : 0,
+            'pending_leave_rate' => $totalLeaveCount ? round(($pendingLeaveCount / $totalLeaveCount) * 100, 1) : 0,
+            'probation_rate' => $totalEmployees ? round(($probationEmployees / $totalEmployees) * 100, 1) : 0,
         ];
 
-        $dashboardYear = now()->year;
-        $monthlyOrderRows = (clone $orderQuery)
-            ->whereYear('orders.created_at', $dashboardYear)
-            ->selectRaw('MONTH(orders.created_at) as month_number, COUNT(*) as order_count')
-            ->groupByRaw('MONTH(orders.created_at)')
-            ->pluck('order_count', 'month_number');
+        $monthlyHireRows = (clone $newHiresQuery)
+            ->whereYear('date_of_joining', $dashboardYear)
+            ->selectRaw('MONTH(date_of_joining) as month_number, COUNT(*) as employee_count')
+            ->groupByRaw('MONTH(date_of_joining)')
+            ->pluck('employee_count', 'month_number');
 
-        $monthlyOrderStats = collect(range(1, 12))->map(function ($month) use ($monthlyOrderRows) {
+        $monthlyHireStats = collect(range(1, 12))->map(function ($month) use ($monthlyHireRows) {
             return [
                 'label' => Carbon::create(null, $month, 1)->format('M'),
-                'count' => (int) ($monthlyOrderRows[$month] ?? 0),
+                'count' => (int) ($monthlyHireRows[$month] ?? 0),
             ];
         });
 
-        $yearOrderCount = (clone $orderQuery)->whereYear('orders.created_at', $dashboardYear)->count();
-        $yearSuccessfulCount = (clone $successfulOrdersQuery)->whereYear('orders.created_at', $dashboardYear)->count();
-        $yearFailedCount = (clone $failedOrdersQuery)->whereYear('orders.created_at', $dashboardYear)->count();
-        $yearSuccessfulSales = (float) (clone $successfulOrdersQuery)
-            ->whereYear('orders.created_at', $dashboardYear)
-            ->sum('final_price');
-
-        $yearOrderSummary = [
-            'orders' => $yearOrderCount,
-            'successful' => $yearSuccessfulCount,
-            'failed' => $yearFailedCount,
-            'sales' => $yearSuccessfulSales,
+        $yearSummary = [
+            'hires' => $yearHires,
+            'active' => $activeEmployees,
+            'leave_requests' => DB::table('leave_applications')->whereYear('applied_on', $dashboardYear)->count(),
+            'reviews_completed' => $completedReviewsThisYear,
         ];
 
-        $dashboardAgents = Agent::with('user')
-            ->withCount('assignedOrders')
-            ->where('status', 1)
-            ->orderByDesc('assigned_orders_count')
-            ->orderBy('first_name')
+        $departmentHeadcount = DB::table('employees')
+            ->leftJoin('departments', 'employees.department_id', '=', 'departments.id')
+            ->selectRaw("COALESCE(NULLIF(departments.name, ''), NULLIF(employees.department, ''), 'Unassigned') as department_name, COUNT(employees.id) as employee_count")
+            ->groupBy('departments.name', 'employees.department')
+            ->orderByDesc('employee_count')
+            ->orderBy('department_name')
             ->limit(6)
             ->get();
 
-        $todaySales = (clone $todayOrdersQuery)
-            ->with('billingAddress')
-            ->latest('orders.created_at')
+        $recentLeaveRequests = DB::table('leave_applications')
+            ->join('employees', 'leave_applications.employee_id', '=', 'employees.id')
+            ->leftJoin('leave_types', 'leave_applications.leave_type_id', '=', 'leave_types.id')
+            ->select(
+                'leave_applications.id',
+                'leave_applications.employee_id',
+                'leave_applications.start_date',
+                'leave_applications.end_date',
+                'leave_applications.days_count',
+                'leave_applications.status',
+                'leave_applications.applied_on',
+                'leave_types.name as leave_type_name',
+                'employees.name as employee_name',
+                'employees.first_name',
+                'employees.middle_name',
+                'employees.last_name'
+            )
+            ->orderByDesc('leave_applications.applied_on')
             ->limit(7)
             ->get();
 
-        $todaySalesTotal = (float) (clone $todaySuccessfulQuery)->sum('final_price');
-
-        $newOrderList = Order::with(['billingAddress', 'assignedAgent'])
-            ->where(function ($query) {
-                $query->whereNull('order_status')
-                    ->orWhereIn(DB::raw('LOWER(order_status)'), ['new', 'pending', 'processing']);
-            })
-            ->latest()
+        $recentEmployees = DB::table('employees')
+            ->leftJoin('departments', 'employees.department_id', '=', 'departments.id')
+            ->select(
+                'employees.id',
+                'employees.employee_code',
+                'employees.name',
+                'employees.first_name',
+                'employees.middle_name',
+                'employees.last_name',
+                'employees.employment_status',
+                'employees.date_of_joining',
+                'departments.name as department_name'
+            )
+            ->orderByDesc('employees.date_of_joining')
+            ->orderByDesc('employees.created_at')
             ->limit(7)
             ->get();
-
-        $currentAgentId = $dashboardUser->user_type === 'agent'
-            ? Agent::where('user_id', $dashboardUser->id)->value('agent_id')
-            : null;
 
         $metrics = [
-            [
-                'icon' => 'orders',
-                'label' => 'Total Orders',
-                'value' => (clone $orderQuery)->count(),
-                'suffix' => '',
-                'note' => 'All orders received',
-                'theme' => 'mint',
-            ],
-            [
-                'icon' => 'new',
-                'label' => 'New Orders',
-                'value' => (clone $newOrdersQuery)->count(),
-                'suffix' => '',
-                'note' => 'New, pending or processing',
-                'theme' => 'blue',
-            ],
-            [
-                'icon' => 'success',
-                'label' => 'Successful Orders',
-                'value' => (clone $successfulOrdersQuery)->count(),
-                'suffix' => '',
-                'note' => 'Confirmed or delivered',
-                'theme' => 'violet',
-            ],
-            [
-                'icon' => 'failed',
-                'label' => 'Failed Orders',
-                'value' => (clone $failedOrdersQuery)->count(),
-                'suffix' => '',
-                'note' => 'Cancelled, failed or returned',
-                'theme' => 'rose',
-            ],
-            [
-                'icon' => 'products',
-                'label' => 'Total Products',
-                'value' => Product::where('status', 1)->count(),
-                'suffix' => '',
-                'note' => 'Active store products',
-                'theme' => 'blue',
-            ],
-            [
-                'icon' => 'clients',
-                'label' => 'Total Clients',
-                'value' => Customer::count(),
-                'suffix' => '',
-                'note' => 'Registered clients',
-                'theme' => 'mint',
-            ],
-            [
-                'icon' => 'agents',
-                'label' => 'Total Agents',
-                'value' => Agent::where('status', 1)->count(),
-                'suffix' => '',
-                'note' => 'Active agents',
-                'theme' => 'rose',
-            ],
-            [
-                'icon' => 'sales',
-                'label' => 'Total Sell',
-                'value' => (clone $successfulOrdersQuery)->sum('final_price'),
-                'suffix' => '৳',
-                'note' => 'Successful order revenue',
-                'theme' => 'violet',
-                'money' => true,
-            ],
+            ['icon' => 'employees', 'label' => 'Total Employees', 'value' => $totalEmployees, 'suffix' => '', 'note' => 'All employee records', 'theme' => 'mint'],
+            ['icon' => 'active', 'label' => 'Active Employees', 'value' => $activeEmployees, 'suffix' => '', 'note' => 'Currently active', 'theme' => 'blue'],
+            ['icon' => 'leave', 'label' => 'Pending Leave', 'value' => $pendingLeaveCount, 'suffix' => '', 'note' => 'Awaiting approval', 'theme' => 'violet'],
+            ['icon' => 'today', 'label' => 'On Leave Today', 'value' => $onLeaveTodayCount, 'suffix' => '', 'note' => 'Approved leave in progress', 'theme' => 'rose'],
+            ['icon' => 'hires', 'label' => 'New Hires This Month', 'value' => $newHiresThisMonth, 'suffix' => '', 'note' => 'By joining date', 'theme' => 'blue'],
+            ['icon' => 'reviews', 'label' => 'Open Reviews', 'value' => $pendingReviews, 'suffix' => '', 'note' => 'Scheduled or in progress', 'theme' => 'mint'],
+            ['icon' => 'salary', 'label' => 'Active Salary Base', 'value' => $activeSalaryBase, 'suffix' => '৳', 'note' => 'Base salary total; not payroll paid', 'theme' => 'rose', 'money' => true],
+            ['icon' => 'exits', 'label' => 'Pending Resignations', 'value' => $pendingResignations, 'suffix' => '', 'note' => 'Awaiting decision', 'theme' => 'violet'],
         ];
 
         return view('dashboard', compact(
             'metrics',
             'todayPanel',
             'dashboardYear',
-            'monthlyOrderStats',
-            'yearOrderSummary',
-            'dashboardAgents',
-            'todaySales',
-            'todaySalesTotal',
-            'newOrderList',
-            'currentAgentId'
-            ,'dashboardUser'
+            'monthlyHireStats',
+            'yearSummary',
+            'departmentHeadcount',
+            'recentLeaveRequests',
+            'recentEmployees',
+            'dashboardUser'
         ));
     }
 
-	function profile() {
-		return view('single_form');
-	}
-
+    public function profile()
+    {
+        return view('single_form');
+    }
 }
