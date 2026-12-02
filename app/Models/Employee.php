@@ -11,8 +11,6 @@ class Employee extends Authenticatable
 
     public function getUserTypeAttribute(): string{return 'employee';}
     public function getStatusAttribute(): bool{return (bool) $this->login_status;}
-    public function getFirstNameAttribute(): string{return trim(explode(' ',(string)$this->name,2)[0]??'Employee');}
-    public function getLastNameAttribute(): string{return trim(explode(' ',(string)$this->name,2)[1]??'');}
     public function get_menu_data($type=null){return null;}
     public function get_permission_data($type=null){return null;}
     public function hasPermission($permission): bool{return false;}

@@ -17,6 +17,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DynamicTableController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EmployeeCustomAttributeController;
 use App\Http\Controllers\AwardController;
 use App\Http\Controllers\LeaveTypeController;
 use App\Http\Controllers\LeavePolicyController;
@@ -61,6 +62,7 @@ use App\Http\Controllers\ShippingMethodController;
 use App\Http\Controllers\SliderController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\ScheduleController;
 use App\Models\Promotion;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
@@ -400,6 +402,12 @@ Route::group(['middleware' => ['auth', 'check-permission']], function () {
 	// Product routes end
 
 	// Employee routes
+	Route::get('employee-custom-attributes', [EmployeeCustomAttributeController::class, 'index'])->name('employee-custom-attributes.index')->middleware(['check-permission']);
+	Route::get('employee-custom-attributes/create', [EmployeeCustomAttributeController::class, 'create'])->name('employee-custom-attributes.create')->middleware(['check-permission']);
+	Route::post('employee-custom-attributes', [EmployeeCustomAttributeController::class, 'store'])->name('employee-custom-attributes.store');
+	Route::get('employee-custom-attributes/{attribute}/edit', [EmployeeCustomAttributeController::class, 'edit'])->name('employee-custom-attributes.edit')->middleware(['check-permission']);
+	Route::put('employee-custom-attributes/{attribute}', [EmployeeCustomAttributeController::class, 'update'])->name('employee-custom-attributes.update');
+	Route::delete('employee-custom-attributes/{attribute}', [EmployeeCustomAttributeController::class, 'destroy'])->name('employee-custom-attributes.destroy')->middleware(['check-permission']);
 	Route::get('employee-list', [EmployeeController::class, 'index'])->name('employee-list')->middleware(['check-permission']);
 	Route::get('add-employee', [EmployeeController::class, 'create'])->name('add-employee')->middleware(['check-permission']);
 	Route::post('employee-store', [EmployeeController::class, 'store'])->name('employee-store');
@@ -515,27 +523,7 @@ Route::group(['middleware' => ['auth', 'check-permission']], function () {
 	Route::get('add-customer/{leadid?}', [CustomerController::class, 'add_customer'])->name('add-customer')->middleware(['check-permission']);
 	Route::post('add-customer', [CustomerController::class, 'save_customer'])->name('post-add-customer');
 
-	// slider routes
-	Route::get('sliders', [SliderController::class, 'index'])->name('slider-list')->middleware(['check-permission']);
-    Route::get('slider/create', [SliderController::class, 'create'])->name('slider-create')->middleware(['check-permission']);
-	Route::post('slider', [SliderController::class, 'store'])->name('slider-store');
-	Route::get('slider/{id?}', [SliderController::class, 'show'])->name('slider-show')->middleware(['check-permission']);
-	Route::get('slider/{id?}/edit', [SliderController::class, 'edit'])->name('slider-edit')->middleware(['check-permission']);
-	Route::put('slider/{id?}', [SliderController::class, 'update'])->name('slider-update');
-	Route::post('slider/search', [SliderController::class, 'search'])->name('slider-search');
-	Route::delete('slider/{id?}', [SliderController::class, 'destroy'])->name('slider-destroy')->middleware(['check-permission']);
-	Route::put('slider/{id}/update-slider-image', [SliderController::class, 'updateSliderImage'])->name('update-slider-image');
 
-	// brand routes
-	Route::get('brands', [BrandController::class, 'index'])->name('brand-list')->middleware(['check-permission']);
-    Route::get('brand/create', [BrandController::class, 'create'])->name('brand-create')->middleware(['check-permission']);
-	Route::post('brand', [BrandController::class, 'store'])->name('brand-store');
-	Route::get('brand/{id?}', [BrandController::class, 'show'])->name('brand-show')->middleware(['check-permission']);
-	Route::get('brand/{id?}/edit', [BrandController::class, 'edit'])->name('brand-edit')->middleware(['check-permission']);
-	Route::put('brand/{id?}', [BrandController::class, 'update'])->name('brand-update');
-	Route::post('brand/search', [BrandController::class, 'search'])->name('brand-search');
-	Route::delete('brand/{id?}', [BrandController::class, 'destroy'])->name('brand-destroy')->middleware(['check-permission']);
-	Route::put('brand/{id}/update-brand-image', [BrandController::class, 'updatebrandImage'])->name('update-brand-image');
 
 	// category routes
 	Route::get('categories', [CategoryController::class, 'index'])->name('category-list')->middleware(['check-permission']);
@@ -549,46 +537,10 @@ Route::group(['middleware' => ['auth', 'check-permission']], function () {
 	Route::put('category/{id}/update-category-image', [CategoryController::class, 'updatecategoryImage'])->name('update-category-image');
 
 
-	// Orders Routes
-	Route::get('/orders', [OrderController::class, 'index'])->name('orders-index')->withoutMiddleware('check-permission');
-	Route::get('/my-orders', [OrderController::class, 'myOrders'])->name('agent-my-orders')->withoutMiddleware('check-permission');
-	Route::post('/orders/claim', [OrderController::class, 'claimOrders'])->name('orders-claim')->withoutMiddleware('check-permission');
-	Route::get('/orders/create', [OrderController::class, 'create'])->name('orders-create')->middleware(['check-permission']);
-	Route::post('/orders', [OrderController::class, 'store'])->name('orders-store');
-	Route::get('/orders/{id}/invoice', [OrderController::class, 'invoice'])->name('orders-invoice')->withoutMiddleware('check-permission');
-	Route::get('/orders/{id?}', [OrderController::class, 'show'])->name('orders-show')->withoutMiddleware('check-permission');
-	Route::get('/orders/{id?}/edit', [OrderController::class, 'edit'])->name('orders-edit')->middleware(['check-permission']);
-	Route::post('/orders/{id}/customer-delivery', [OrderController::class, 'updateCustomerDelivery'])->name('orders-customer-delivery-update')->withoutMiddleware('check-permission');
-	Route::post('/orders/{id}/items', [OrderController::class, 'addOrderItem'])->name('orders-items-add')->withoutMiddleware('check-permission');
-	Route::patch('/orders/{id}/items/{detailId}', [OrderController::class, 'updateOrderItem'])->name('orders-items-update')->withoutMiddleware('check-permission');
-	Route::delete('/orders/{id}/items/{detailId}', [OrderController::class, 'deleteOrderItem'])->name('orders-items-delete')->withoutMiddleware('check-permission');
-	Route::post('/orders/assign-agent', [OrderController::class, 'assignAgent'])->name('orders-assign-agent');
-	Route::post('/orders/{id?}', [OrderController::class, 'update'])->name('orders-update')->withoutMiddleware('check-permission');
-	Route::post('/orders/search', [OrderController::class, 'search'])->name('orders-search');
-	Route::delete('/orders/{id?}', [OrderController::class, 'destroy'])->name('orders-destroy')->middleware(['check-permission']);
-	
-	
-	// blogger category routes
-	Route::get('blog-category-list', [BloggerCategoryController::class, 'index'])->name('blogger-category-list')->middleware(['check-permission']);
-	Route::get('blog-category/create', [BloggerCategoryController::class, 'create'])->name('blogger-category-create')->middleware(['check-permission']);
-	Route::post('blogger-category', [BloggerCategoryController::class, 'store'])->name('blogger-category-store');
-	Route::get('blog-category/{id?}', [BloggerCategoryController::class, 'show'])->name('blogger-category-show')->middleware(['check-permission']);
-	Route::get('blog-category/{id?}/edit', [BloggerCategoryController::class, 'edit'])->name('blogger-category-edit')->middleware(['check-permission']);
-	Route::put('blogger-category/{id?}', [BloggerCategoryController::class, 'update'])->name('blogger-category-update');
-	Route::post('blogger-category/search', [BloggerCategoryController::class, 'search'])->name('blogger-category-search');
-	Route::delete('blogger-category/{id?}', [BloggerCategoryController::class, 'destroy'])->name('blogger-category-destroy')->middleware(['check-permission']);
-	Route::put('blogger-category/{id}/update-blogger-category-image', [BloggerCategoryController::class, 'updatebloggercategoryImage'])->name('update-blogger-category-image');
 
-	// blog routes
-	Route::get('blog-list', [BlogController::class, 'index'])->name('blog-list')->middleware(['check-permission']);
-	Route::get('blog/create', [BlogController::class, 'create'])->name('create-blog')->middleware(['check-permission']);
-	Route::post('blog-create', [BlogController::class, 'store'])->name('blog-store');
-	Route::get('blog/{id?}', [BlogController::class, 'show'])->name('blog-show')->middleware(['check-permission']);
-	Route::get('blog/{id?}/edit', [BlogController::class, 'edit'])->name('blog-edit')->middleware(['check-permission']);
-	Route::put('blog-update/{id?}', [BlogController::class, 'update'])->name('blog-update');
-	Route::post('blog/search', [BlogController::class, 'search'])->name('blog-search');
-	Route::delete('blog-delete/{id?}', [BlogController::class, 'destroy'])->name('blog-delete')->middleware(['check-permission']);
-	Route::put('blog/{id}/update-blog-image', [BlogController::class, 'update_blog_image'])->name('update-blog-image');
+	
+	
+
 	
 	// careers routes
 	Route::get('career-list', [CareerController::class, 'index'])->name('career-list')->middleware(['check-permission']);
@@ -674,6 +626,36 @@ Route::group(['middleware' => ['auth', 'check-permission']], function () {
 	Route::resource('break-times', BreakTimeController::class)
 	    ->parameters(['break-times' => 'breakTime'])
 	    ->only(['index', 'store', 'show', 'update', 'destroy']);
+
+	// Schedule Assign Group
+	Route::prefix('schedule')->name('schedule.')->group(function () {
+	    // Department Schedule Panel
+	    Route::get('/department', [ScheduleController::class, 'departmentIndex'])->name('department.index');
+	    Route::post('/department', [ScheduleController::class, 'departmentStore'])->name('department.store');
+	    Route::delete('/department/{id}', [ScheduleController::class, 'departmentDestroy'])->name('department.destroy');
+	    // Employee Schedule Panel
+	    Route::get('/employee', [ScheduleController::class, 'employeeIndex'])->name('employee.index');
+	    Route::get('/employee/create', [ScheduleController::class, 'employeeCreate'])->name('employee.create');
+	    Route::post('/employee', [ScheduleController::class, 'employeeStore'])->name('employee.store');
+	    Route::delete('/employee/{id}', [ScheduleController::class, 'employeeDestroy'])->name('employee.destroy');
+
+		// Group Schedule Panel
+		Route::get('/group',           [ScheduleController::class, 'groupIndex'])->name('group.index');
+		Route::post('/group',          [ScheduleController::class, 'groupStore'])->name('group.store');
+		Route::get('/group/create',    [ScheduleController::class, 'groupScheduleCreate'])->name('group.create');
+		Route::post('/group/schedule', [ScheduleController::class, 'groupScheduleStore'])->name('group.schedule.store');
+
+	    // Group List & Management
+	    Route::get('/group/list',   [ScheduleController::class, 'groupList'])->name('group.list');
+	    Route::put('/group/{id}',   [ScheduleController::class, 'groupUpdate'])->name('group.update');
+	    Route::delete('/group/{id}',[ScheduleController::class, 'groupDestroy'])->name('group.destroy');
+	});
+
+
+
+
+
+
 
 
 });

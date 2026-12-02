@@ -438,7 +438,7 @@
 
 							<!-- Shift Management Menu -->
 							<div data-kt-menu-trigger="click"
-							     class="menu-item menu-accordion {{ request()->routeIs('shifts.*', 'break-times.*', 'timetables.*', 'shift-list*') ? 'here show' : '' }}">
+							     class="menu-item menu-accordion {{ request()->routeIs('shifts.*', 'break-times.*', 'timetables.*', 'shift-list*', 'schedule.department*', 'schedule.employee*', 'schedule.group*') ? 'here show' : '' }}">
 
 							    <span class="menu-link">
 							        <span class="menu-icon">
@@ -493,6 +493,39 @@
 							                    <span class="bullet bullet-dot"></span>
 							                </span>
 							                <span class="menu-title">Timetable</span>
+							            </a>
+							        </div>
+
+							        <!-- Department Schedule -->
+							        <div class="menu-item">
+							            <a class="menu-link {{ request()->routeIs('schedule.department*') ? 'active' : '' }}"
+							               href="{{ route('schedule.department.index') }}">
+							                <span class="menu-bullet">
+							                    <span class="bullet bullet-dot"></span>
+							                </span>
+							                <span class="menu-title">Department Schedule</span>
+							            </a>
+							        </div>
+
+							        <!-- Employee Schedule -->
+							        <div class="menu-item">
+							            <a class="menu-link {{ request()->routeIs('schedule.employee*') ? 'active' : '' }}"
+							               href="{{ route('schedule.employee.index') }}">
+							                <span class="menu-bullet">
+							                    <span class="bullet bullet-dot"></span>
+							                </span>
+							                <span class="menu-title">Employee Schedule</span>
+							            </a>
+							        </div>
+
+							        <!-- Group Schedule -->
+							        <div class="menu-item">
+							            <a class="menu-link {{ request()->routeIs('schedule.group*') ? 'active' : '' }}"
+							               href="{{ route('schedule.group.index') }}">
+							                <span class="menu-bullet">
+							                    <span class="bullet bullet-dot"></span>
+							                </span>
+							                <span class="menu-title">Group Schedule</span>
 							            </a>
 							        </div>
 
