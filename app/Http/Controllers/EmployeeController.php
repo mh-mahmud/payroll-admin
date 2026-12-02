@@ -7,6 +7,7 @@ use App\Models\EmployeeDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -132,7 +133,12 @@ class EmployeeController extends Controller
 
     private function lookups()
     {
-        return ['branches' => DB::table('branches')->where('status', 1)->select('id', 'branch_name as name')->get(), 'departments' => DB::table('departments')->where('status', 1)->get(), 'designations' => DB::table('designations')->where('status', 1)->get(), 'shifts' => DB::table('shifts')->where('status', 1)->get(), 'policies' => DB::table('attendance_policies')->where('status', 'active')->get(), 'documentTypes' => DB::table('document_types')->where('status', 1)->get()];
+        $shifts = DB::table('shifts');
+        if (Schema::hasColumn('shifts', 'status')) {
+            $shifts->where('status', 1);
+        }
+
+        return ['branches' => DB::table('branches')->where('status', 1)->select('id', 'branch_name as name')->get(), 'departments' => DB::table('departments')->where('status', 1)->get(), 'designations' => DB::table('designations')->where('status', 1)->get(), 'shifts' => $shifts->get(), 'policies' => DB::table('attendance_policies')->where('status', 'active')->get(), 'documentTypes' => DB::table('document_types')->where('status', 1)->get()];
     }
 
     private function customFields()
@@ -225,6 +231,11 @@ class EmployeeController extends Controller
             $field => $r->filled($field) ? $r->input($field) : null,
         ])->all());
 
+        $shiftRule = Rule::exists('shifts', 'id');
+        if (Schema::hasColumn('shifts', 'status')) {
+            $shiftRule->where('status', 1);
+        }
+
         $rules = [
             'employee_code' => ['nullable', 'string', 'max:50', 'regex:/^EMP[0-9]+$/', Rule::unique('employees', 'employee_code')->ignore($e?->id)],
             'biometric_code' => ['nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9_-]+$/', Rule::unique('employees', 'biometric_code')->ignore($e?->id)],
@@ -241,7 +252,7 @@ class EmployeeController extends Controller
             'branch_id' => ['nullable', Rule::exists('branches', 'id')->where('status', 1)],
             'department_id' => ['nullable', Rule::exists('departments', 'id')->where('status', 1)],
             'designation_id' => ['nullable', Rule::exists('designations', 'id')->where('status', 1)],
-            'shift_id' => ['nullable', Rule::exists('shifts', 'id')->where('status', 1)],
+            'shift_id' => ['nullable', $shiftRule],
             'attendance_policy_id' => ['nullable', Rule::exists('attendance_policies', 'id')->where('status', 'active')],
             'date_of_joining' => ['nullable', 'date', 'after:date_of_birth', 'before_or_equal:today'],
             'employment_type' => ['nullable', Rule::in(['Full-time', 'Part-time', 'Contract', 'Intern'])],
