@@ -254,7 +254,7 @@
 									$hasCurrentChild = collect((array) $submenu)->keys()->contains(function ($routeName) {
 										return !empty($routeName) && Route::has($routeName) && request()->routeIs($routeName);
 									});
-									$menuIsOpen = $hasCurrentChild || ($isOrganizationMenu && (request()->routeIs('organization.*') || request()->routeIs('branches', 'departments', 'designations', 'shifts', 'attendance-policies', 'document-types', 'holidays', 'announcements', 'award-types'))) || ($isEmployeeLifecycleMenu && request()->routeIs('awards*', 'promotion-*', 'transfers-*', 'warnings-*', 'resignations-*', 'termination-types-*', 'terminations-*', 'complaint-types-*', 'complaints-*', 'trips-*')) || ($isPerformanceMenu && request()->routeIs('review-cycles-*', 'employee-reviews-*', 'employee-goals-*', 'goal-types-*', 'indicator-categories-*', 'indicators-*'));
+									$menuIsOpen = $hasCurrentChild || ($isOrganizationMenu && (request()->routeIs('organization.*') || request()->routeIs('branches', 'departments', 'designations', 'shifts', 'attendance-policies', 'document-types', 'holidays', 'weekend-setups.*', 'announcements', 'award-types'))) || ($isEmployeeLifecycleMenu && request()->routeIs('awards*', 'promotion-*', 'transfers-*', 'warnings-*', 'resignations-*', 'termination-types-*', 'terminations-*', 'complaint-types-*', 'complaints-*', 'trips-*')) || ($isPerformanceMenu && request()->routeIs('review-cycles-*', 'employee-reviews-*', 'employee-goals-*', 'goal-types-*', 'indicator-categories-*', 'indicators-*'));
 								@endphp
 								@if(in_array($menuName, $blacklist))
 									@continue
@@ -292,6 +292,9 @@
 									<span class="menu-arrow"></span>
 								</span>
 								<div class="menu-sub menu-sub-accordion menu-active-bg">
+									@if($isOrganizationMenu)
+									<div class="menu-item"><a class="menu-link {{ request()->routeIs('weekend-setups.*') ? 'active' : '' }}" href="{{ route('weekend-setups.index') }}"><span class="menu-bullet"><span class="bullet bullet-dot"></span></span><span class="menu-title">Weekend Setup</span></a></div>
+									@endif
 									@if($isPerformanceMenu)
 									<div class="menu-item"><a class="menu-link {{ request()->routeIs('employee-reviews-*') ? 'active' : '' }}" href="{{ route('employee-reviews-index') }}"><span class="menu-bullet"><span class="bullet bullet-dot"></span></span><span class="menu-title">Employee Reviews</span></a></div>
 									<div class="menu-item"><a class="menu-link {{ request()->routeIs('employee-goals-*') ? 'active' : '' }}" href="{{ route('employee-goals-index') }}"><span class="menu-bullet"><span class="bullet bullet-dot"></span></span><span class="menu-title">Employee Goals</span></a></div>

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Employee extends Authenticatable
 {
@@ -22,4 +23,5 @@ class Employee extends Authenticatable
         'login_status' => 'boolean',
     ];
     public function documents(){return $this->hasMany(EmployeeDocument::class);}
+    public function weekendSetup(): BelongsTo{return $this->belongsTo(WeekendSetup::class);}
 }

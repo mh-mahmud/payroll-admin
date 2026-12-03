@@ -18,6 +18,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DynamicTableController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeCustomAttributeController;
+use App\Http\Controllers\WeekendSetupController;
 use App\Http\Controllers\AwardController;
 use App\Http\Controllers\LeaveTypeController;
 use App\Http\Controllers\LeavePolicyController;
@@ -189,6 +190,7 @@ Route::post('newsletter/subscribe', [NewsletterSubscriberController::class, 'sub
 
 
 Route::group(['middleware' => ['auth', 'check-permission']], function () {
+	Route::resource('weekend-setups', WeekendSetupController::class)->except(['show']);
 	Route::get('/admin/faqs', [FaqController::class, 'index'])->name('admin-faqs.index');
 	Route::post('/admin/faqs', [FaqController::class, 'store'])->name('admin-faqs.store');
 	Route::put('/admin/faqs/{faq}', [FaqController::class, 'update'])->name('admin-faqs.update');

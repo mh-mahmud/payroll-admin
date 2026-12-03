@@ -42,7 +42,7 @@ class EmployeeController extends Controller
     public function show(Employee $employee)
     {
         $employee->load('documents.type');
-        $data = $this->lookups();
+        $data = $this->lookups($employee);
         $data['customFields'] = $this->customFields();
         $data['customValues'] = $this->customValues($employee);
         $data['branch'] = $data['branches']->firstWhere('id', $employee->branch_id);
@@ -50,6 +50,7 @@ class EmployeeController extends Controller
         $data['designation'] = $data['designations']->firstWhere('id', $employee->designation_id);
         $data['shift'] = $data['shifts']->firstWhere('id', $employee->shift_id);
         $data['policy'] = $data['policies']->firstWhere('id', $employee->attendance_policy_id);
+        $data['weekendSetup'] = $data['weekendSetups']->firstWhere('id', $employee->weekend_setup_id);
 
         return view('employees.show', compact('employee') + $data);
     }
@@ -62,7 +63,7 @@ class EmployeeController extends Controller
             'employee' => $employee,
             'customFields' => $this->customFields(),
             'customValues' => $this->customValues($employee),
-        ] + $this->lookups());
+        ] + $this->lookups($employee));
     }
 
     public function store(Request $r)
@@ -131,14 +132,19 @@ class EmployeeController extends Controller
         return Storage::disk('public')->download($document->file_path, $name);
     }
 
-    private function lookups()
+    private function lookups(?Employee $employee = null)
     {
         $shifts = DB::table('shifts');
         if (Schema::hasColumn('shifts', 'status')) {
             $shifts->where('status', 1);
         }
 
-        return ['branches' => DB::table('branches')->where('status', 1)->select('id', 'branch_name as name')->get(), 'departments' => DB::table('departments')->where('status', 1)->get(), 'designations' => DB::table('designations')->where('status', 1)->get(), 'shifts' => $shifts->get(), 'policies' => DB::table('attendance_policies')->where('status', 'active')->get(), 'documentTypes' => DB::table('document_types')->where('status', 1)->get()];
+        $weekendSetups = DB::table('weekend_setups')->where('status', 1);
+        if ($employee?->weekend_setup_id) {
+            $weekendSetups->orWhere('id', $employee->weekend_setup_id);
+        }
+
+        return ['branches' => DB::table('branches')->where('status', 1)->select('id', 'branch_name as name')->get(), 'departments' => DB::table('departments')->where('status', 1)->get(), 'designations' => DB::table('designations')->where('status', 1)->get(), 'shifts' => $shifts->get(), 'policies' => DB::table('attendance_policies')->where('status', 'active')->get(), 'weekendSetups' => $weekendSetups->orderBy('title')->get(), 'documentTypes' => DB::table('document_types')->where('status', 1)->get()];
     }
 
     private function customFields()
@@ -206,6 +212,7 @@ class EmployeeController extends Controller
             'designation_id',
             'shift_id',
             'attendance_policy_id',
+            'weekend_setup_id',
             'date_of_joining',
             'employment_type',
             'employment_status',
@@ -236,6 +243,11 @@ class EmployeeController extends Controller
             $shiftRule->where('status', 1);
         }
 
+        $weekendSetupRule = Rule::exists('weekend_setups', 'id')->where('status', 1);
+        if ($e?->weekend_setup_id && (int) $r->input('weekend_setup_id') === (int) $e->weekend_setup_id) {
+            $weekendSetupRule = Rule::exists('weekend_setups', 'id');
+        }
+
         $rules = [
             'employee_code' => ['nullable', 'string', 'max:50', 'regex:/^EMP[0-9]+$/', Rule::unique('employees', 'employee_code')->ignore($e?->id)],
             'biometric_code' => ['nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9_-]+$/', Rule::unique('employees', 'biometric_code')->ignore($e?->id)],
@@ -254,6 +266,7 @@ class EmployeeController extends Controller
             'designation_id' => ['nullable', Rule::exists('designations', 'id')->where('status', 1)],
             'shift_id' => ['nullable', $shiftRule],
             'attendance_policy_id' => ['nullable', Rule::exists('attendance_policies', 'id')->where('status', 'active')],
+            'weekend_setup_id' => ['nullable', $weekendSetupRule],
             'date_of_joining' => ['nullable', 'date', 'after:date_of_birth', 'before_or_equal:today'],
             'employment_type' => ['nullable', Rule::in(['Full-time', 'Part-time', 'Contract', 'Intern'])],
             'employment_status' => ['nullable', Rule::in(['Active', 'Inactive', 'Probation', 'Terminated'])], 'login_status' => ['nullable', 'boolean'],
